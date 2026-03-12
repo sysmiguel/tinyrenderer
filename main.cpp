@@ -10,8 +10,8 @@
 #include "./model.h"
 #include "./tgaimage.h"
 
-constexpr int width = 150;
-constexpr int height = 150;
+constexpr int width = 800;
+constexpr int height = 800;
 
 constexpr TGAColor white = {255, 255, 255, 255};  // attention, BGRA order
 constexpr TGAColor green = {0, 255, 0, 255};
@@ -62,6 +62,7 @@ void drawTriangle(int ax, int ay, int bx, int by, int cx, int cy,
   int bbmaxx = std::max(std::max(ax, bx), std::max(bx, cx));
   int bbmaxy = std::max(std::max(ay, by), std::max(by, cy));
   double fullArea = signedTriangleArea(ax, ay, bx, by, cx, cy);
+  if (fullArea < 1) return;
 #pragma omp parallel for
   for (int x = bbminx; x < bbmaxx; x++) {
     for (int y = bbminy; y < bbmaxy; y++) {
@@ -80,30 +81,29 @@ std::tuple<int, int> project(vec3 v) {
 
 int main(int argc, char** argv) {
   TGAImage framebuffer(width, height, TGAImage::RGB);
-  // std::string path = "./obj/african_head/african_head.obj";
-  // std::vector<Vec3> vertices;
-  // std::vector<Face> faces;
-  //
-  // Model model(path);
-  // for (int i = 0; i < model.nfaces(); i++) {
-  //   auto [ax, ay] = project(model.vert(i, 0));
-  //   auto [bx, by] = project(model.vert(i, 1));
-  //   auto [cx, cy] = project(model.vert(i, 2));
-  //   drawLine(framebuffer, blue, ax, ay, bx, by);
-  //   drawLine(framebuffer, blue, bx, by, cx, cy);
-  //   drawLine(framebuffer, blue, cx, cy, ax, ay);
-  // }
-  //
+  std::string path = "./obj/african_head/african_head.obj";
+  std::vector<Vec3> vertices;
+  std::vector<Face> faces;
+
+  Model model(path);
+  for (int i = 0; i < model.nfaces(); i++) {
+    auto [ax, ay] = project(model.vert(i, 0));
+    auto [bx, by] = project(model.vert(i, 1));
+    auto [cx, cy] = project(model.vert(i, 2));
+    TGAColor randomColor;
+    for (int i = 0; i < 3; i++) randomColor[i] = std::rand() % 255;
+    drawTriangle(ax, ay, bx, by, cx, cy, framebuffer, randomColor);
+  }
+
   // for (int i = 0; i < model.nverts(); i++) {
   //   vec3 v = model.vert(i);
   //   auto [x, y] = project(v);
   //   framebuffer.set(x, y, white);
   // }
-  //
 
-  drawTriangle(7, 45, 35, 100, 45, 60, framebuffer, red);
-  drawTriangle(120, 35, 90, 5, 45, 110, framebuffer, white);
-  drawTriangle(115, 83, 80, 90, 85, 120, framebuffer, green);
+  // drawTriangle(7, 45, 35, 100, 45, 60, framebuffer, red);
+  // drawTriangle(120, 35, 90, 5, 45, 110, framebuffer, white);
+  // drawTriangle(115, 83, 80, 90, 85, 120, framebuffer, green);
 
   framebuffer.write_tga_file("framebuffer.tga");
   return 0;
