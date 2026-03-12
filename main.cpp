@@ -1,4 +1,5 @@
 // Copyright 2026 <miguel>
+#include <algorithm>
 #include <cmath>
 #include <cstdlib>
 #include <string>
@@ -49,49 +50,28 @@ void drawLine(TGAImage& framebuffer, const TGAColor& c, int ax, int ay, int bx,
   }
 }
 
-void drawTriangle(int ax, int ay, int bx, int by, int cx, int cy,
-                  TGAImage& framebuffer, const TGAColor& c) {
-  drawLine(framebuffer, c, ax, ay, bx, by);
-  drawLine(framebuffer, c, bx, by, cx, cy);
-  drawLine(framebuffer, c, cx, cy, ax, ay);
-
-  // ay < by < cy
-  if (ay < by) {
-    std::swap(ax, bx);
-    std::swap(ay, by);
-  }
-  if (ay < cy) {
-    std::swap(ax, cx);
-    std::swap(ay, cy);
-  }
-  if (by < cy) {
-    std::swap(bx, cx);
-    std::swap(by, cy);
-  }
-
-  for (int y = ay; y > by; y--) {
-    float t1 = (y - ay) / static_cast<float>(by - ay);
-    float t2 = (y - ay) / static_cast<float>(cy - ay);
-    int x1 = std::round(ax + t1 * (bx - ax));
-    int x2 = std::round(ax + t2 * (cx - ax));
-    if (x1 > x2) std::swap(x1, x2);
-    drawLine(framebuffer, c, x1, y, x2, y);
-  }
-  for (int y = by; y > cy; y--) {
-    float t1 = (y - by) / static_cast<float>(cy - by);
-    float t2 = (y - ay) / static_cast<float>(cy - ay);
-    int x1 = std::round(bx + t1 * (cx - bx));
-    int x2 = std::round(ax + t2 * (cx - ax));
-    if (x1 > x2) std::swap(x1, x2);
-    drawLine(framebuffer, c, x1, y, x2, y);
-  }
+double signedTriangleArea(int ax, int ay, int bx, int by, int cx, int cy) {
+  return .5 * ((by - ay) * (bx + ax) + (cy - by) * (cx + bx) +
+               (ay - cy) * (ax + cx));
 }
 
-int transformScreen(float k, int l) {
-  k += 1;
-  k /= 2;
-  k *= l;
-  return std::round(k);
+void drawTriangle(int ax, int ay, int bx, int by, int cx, int cy,
+                  TGAImage& framebuffer, const TGAColor& c) {
+  int bbminx = std::min(std::min(ax, bx), std::min(bx, cx));
+  int bbminy = std::min(std::min(ay, by), std::min(by, cy));
+  int bbmaxx = std::max(std::max(ax, bx), std::max(bx, cx));
+  int bbmaxy = std::max(std::max(ay, by), std::max(by, cy));
+  double fullArea = signedTriangleArea(ax, ay, bx, by, cx, cy);
+#pragma omp parallel for
+  for (int x = bbminx; x < bbmaxx; x++) {
+    for (int y = bbminy; y < bbmaxy; y++) {
+      double alpha = signedTriangleArea(x, y, bx, by, cx, cy) / fullArea;
+      double beta = signedTriangleArea(x, y, cx, cy, ax, ay) / fullArea;
+      double gamma = signedTriangleArea(x, y, ax, ay, bx, by) / fullArea;
+      if (alpha < 0 || beta < 0 || gamma < 0) continue;
+      framebuffer.set(x, y, c);
+    }
+  }
 }
 
 std::tuple<int, int> project(vec3 v) {
